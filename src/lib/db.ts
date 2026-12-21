@@ -6,6 +6,8 @@ const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
 const published = (process.env.CURSOR_APP_ID?.trim() ?? "") !== "";
 const cache = globalThis as unknown as { dbPool?: pg.Pool; dbLocal?: Promise<PGlite> };
 
+export type SqlQuery = <T = Record<string, unknown>>(text: string, params?: unknown[]) => Promise<T[]>;
+
 export async function sql<T = Record<string, unknown>>(
   text: string,
   params: unknown[] = [],
@@ -24,6 +26,40 @@ export async function sql<T = Record<string, unknown>>(
     throw error;
   });
   return (await (await cache.dbLocal).query<T>(text, params)).rows;
+}
+
+export async function withTransaction<T>(fn: (query: SqlQuery) => Promise<T>): Promise<T> {
+  if (databaseUrl !== "") {
+    cache.dbPool ??= new pg.Pool({ connectionString: databaseUrl, max: 5 });
+    const client = await cache.dbPool.connect();
+    const query: SqlQuery = async (text, params = []) => (await client.query(text, params)).rows;
+    try {
+      await client.query("begin");
+      const result = await fn(query);
+      await client.query("commit");
+      return result;
+    } catch (error) {
+      await client.query("rollback").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+  const building =
+    process.env.npm_lifecycle_event === "build" || process.env.NEXT_PHASE === "phase-production-build";
+  if (published && !building) {
+    throw new Error("DATABASE_URL is not set: declare the database in cursor-app.json and publish again");
+  }
+  cache.dbLocal ??= startLocal().catch((error: unknown) => {
+    cache.dbLocal = undefined;
+    throw error;
+  });
+  const db = await cache.dbLocal;
+  return db.transaction(async (tx) => {
+    const query: SqlQuery = async <T = Record<string, unknown>>(text: string, params: unknown[] = []) =>
+      (await tx.query<T>(text, params)).rows;
+    return fn(query);
+  });
 }
 
 async function startLocal(): Promise<PGlite> {

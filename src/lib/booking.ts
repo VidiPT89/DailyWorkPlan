@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { businesses, getBusiness, getService, type Locale } from "@/lib/catalog";
-import { sql } from "@/lib/db";
+import { sql, withTransaction } from "@/lib/db";
 import { buildSlots, reminderDue } from "@/lib/slots";
 
 export type AppointmentRow = {
@@ -130,32 +130,49 @@ export async function createAppointment(input: {
   const match = slots?.find((slot) => slot.startsAt === startsAt.toISOString() && slot.available);
   if (!match) return { error: "taken" as const };
 
-  const id = randomUUID();
-  const inserted = await sql<AppointmentRow>(
-    `insert into appointments (
-       id, business_id, service_id, customer_name, customer_email, customer_phone,
-       starts_at, ends_at, locale, status, confirmation_sent_at
-     )
-     select $1, $2, $3, $4, $5, $6, $7, $8, $9, 'confirmed', now()
-     where not exists (
-       select 1 from appointments
-       where business_id = $2 and status = 'confirmed'
-         and starts_at < $8 and ends_at > $7
-     )
-     returning *`,
-    [
-      id,
-      input.businessId,
-      input.serviceId,
-      input.customerName,
-      input.customerEmail.toLowerCase(),
-      input.customerPhone,
-      startsAt.toISOString(),
-      endsAt.toISOString(),
-      input.locale,
-    ],
+  const email = input.customerEmail.toLowerCase();
+  const recentForEmail = await sql<{ count: string }>(
+    `select count(*)::text as count from appointments
+     where customer_email = $1 and created_at > now() - interval '1 day'`,
+    [email],
   );
-  const row = inserted[0];
+  const recentTotal = await sql<{ count: string }>(
+    `select count(*)::text as count from appointments
+     where created_at > now() - interval '1 hour'`,
+  );
+  if (Number(recentForEmail[0]?.count ?? 0) >= 6 || Number(recentTotal[0]?.count ?? 0) >= 40) {
+    return { error: "limit" as const };
+  }
+
+  const id = randomUUID();
+  const row = await withTransaction(async (query) => {
+    await query(`select pg_advisory_xact_lock(hashtext($1))`, [input.businessId]);
+    const inserted = await query<AppointmentRow>(
+      `insert into appointments (
+         id, business_id, service_id, customer_name, customer_email, customer_phone,
+         starts_at, ends_at, locale, status, confirmation_sent_at
+       )
+       select $1, $2, $3, $4, $5, $6, $7, $8, $9, 'confirmed', now()
+       where not exists (
+         select 1 from appointments
+         where business_id = $2 and status = 'confirmed'
+           and starts_at < $8 and ends_at > $7
+       )
+       returning *`,
+      [
+        id,
+        input.businessId,
+        input.serviceId,
+        input.customerName,
+        email,
+        input.customerPhone,
+        startsAt.toISOString(),
+        endsAt.toISOString(),
+        input.locale,
+      ],
+    );
+    return inserted[0] ?? null;
+  });
   if (!row) return { error: "taken" as const };
   await writeMail(row, "confirmation");
   return { appointment: publicAppointment(row) };

@@ -32,7 +32,8 @@ export async function POST(request: Request) {
     locale,
   });
   if ("error" in result) {
-    return Response.json({ error: result.error }, { status: result.error === "taken" ? 409 : 400 });
+    const status = result.error === "taken" ? 409 : result.error === "limit" ? 429 : 400;
+    return Response.json({ error: result.error }, { status });
   }
   return Response.json(result);
 }

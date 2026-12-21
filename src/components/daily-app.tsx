@@ -73,7 +73,7 @@ function Shell() {
   const [showSplash, setShowSplash] = useState(true);
 
   useEffect(() => {
-    void fetch("/api/cron/reminders").catch(() => undefined);
+    void fetch("/api/cron/reminders", { method: "POST" }).catch(() => undefined);
   }, []);
 
   return (
@@ -291,6 +291,10 @@ function BusinessView({ business }: { business: Business }) {
     });
     if (response.status === 409) {
       setMessage(t("slotTaken"));
+      return;
+    }
+    if (response.status === 429) {
+      setMessage(t("tooMany"));
       return;
     }
     if (!response.ok) {

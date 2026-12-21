@@ -87,6 +87,7 @@ export const dictionaries = {
     required: "Preencha nome e email.",
     slotTaken: "Essa hora acabou de ficar ocupada. Escolha outra.",
     bookAgain: "Marcar outra hora",
+    tooMany: "Há demasiados pedidos seguidos. Tente daqui a pouco.",
   },
   en: {
     appName: "DailyWorkPlan",
@@ -174,6 +175,7 @@ export const dictionaries = {
     required: "Enter a name and an email.",
     slotTaken: "That time has just been taken. Choose another.",
     bookAgain: "Book another time",
+    tooMany: "There are too many requests just now. Try again shortly.",
   },
 } as const;
 
