@@ -2,6 +2,7 @@
   "name": "dailyworkplan-web",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "db:start": "sh scripts/db.sh start",
