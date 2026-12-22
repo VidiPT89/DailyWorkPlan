@@ -1,0 +1,43 @@
+{
+  "name": "dailyworkplan-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "db:start": "sh scripts/db.sh start",
+    "db:stop": "sh scripts/db.sh stop",
+    "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs",
+    "backup": "node --env-file-if-exists=.env.local scripts/backup.mjs",
+    "samples": "node --env-file-if-exists=.env.local scripts/samples.mjs",
+    "dev": "npm run db:start && npm run db:migrate && next dev -H localhost -p 3400",
+    "build": "next build",
+    "start": "next start -H localhost -p 3400",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/slots.test.ts tests/closures.test.ts tests/contacts.test.ts",
+    "test:api": "sh scripts/test-api.sh"
+  },
+  "dependencies": {
+    "next": "^16.5.3",
+    "nodemailer": "^10.6.10",
+    "pg": "^8.23.1",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8.23.1",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.3",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3"
+  }
+}
